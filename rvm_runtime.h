@@ -392,6 +392,13 @@ static void rvm_maxpool_nhwc(const f16 *in, f16 *out, int C, int H, int W, int O
  * Target: RVV fp16, vectorised over the channel axis exactly like riscv-dnn's maxpool_bn_relu
  * (one vle16 per tap and per output pixel; VLEN=1024 covers 64 channels in one register).
  * BN/ReLU are applied in fp16 (mul, add, max), as in dnn.  Host: scalar model with the same rounding. */
+#ifdef RVM_NO_RVV
+/* -DRVM_NO_RVV: matrix-unit-only maxpool+BN+ReLU, no <riscv_vector.h> and no RVV instructions.
+ * rvm_maxpool_mx.h needs f16, rvm_w16, rvm_tmpB and (via rvm_unfold.h) rvm_zero_row + the mlc/mfmax/... ops,
+ * all of which are defined above in this RVM_NHWC block. The generated code keeps calling the same name. */
+#include "rvm_maxpool_mx.h"
+#define rvm_maxpool_bn_relu_nhwc rvm_maxpool_bn_relu_nhwc_mx
+#else
 #ifndef HOST
 #include <riscv_vector.h>
 #endif
@@ -442,6 +449,7 @@ static void rvm_maxpool_bn_relu_nhwc(const f16 *in, f16 *out, const rvm_w16 *alp
   }
 #endif
 }
+#endif /* RVM_NO_RVV */
 #endif /* RVM_NHWC */
 
 #endif

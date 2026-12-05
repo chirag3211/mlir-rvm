@@ -17,3 +17,4 @@ trap_*.txt
 loops.txt
 SHA256SUMS
 d2a_attr.txt
+build_*/

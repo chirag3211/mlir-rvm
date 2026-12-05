@@ -10,6 +10,11 @@ SPIKE="${SPIKE:-$HOME/test/spike-install/bin/spike}"
 BUILD="${BUILD:-build}"; MLIR="${MLIR:-resnet50_v2.mlir}"; INP="${INP:-input.bin}"; REF="${REF:-ref_logits.bin}"
 OUT="$HERE/$BUILD"; mkdir -p "$OUT"
 
+# Flags for lower_to_c.py. Default = the full optimised pipeline (what the README describes as "on by default").
+# Override with LOWER_FLAGS="..."; an explicitly empty LOWER_FLAGS="" means no flags (old fp32 NCHW path).
+DEFAULT_LOWER_FLAGS="--nhwc-fp16 --fold-pad --fuse-bn --fold-pool --fuse-epilogue --fuse-pool-bn"
+LOWER_FLAGS="${LOWER_FLAGS-$DEFAULT_LOWER_FLAGS}"
+
 # Env overrides (defaults = the torchvision model):  MLIR=... INP=... REF=... BUILD=build_dir
 # 1. MLIR -> C  (replaces bufferize.py + transpile_to_c.py)
 cp "$INP" "$OUT/input.bin"
@@ -17,7 +22,7 @@ python3 lower_to_c.py "$MLIR" "$OUT" --input input.bin $LOWER_FLAGS
 
 # 2. Compile + link (same flags as before; -I$R/include for incbin.h, -I$OUT for the .incbin files)
 F="--target=riscv64-unknown-elf -march=rv64gv0p10zfh0p1 -menable-experimental-extensions \
-   -mabi=lp64d -mcmodel=medany -static -O2 -ffast-math -fno-common -fno-builtin-printf -std=gnu99 -g \
+   -mabi=lp64d -mcmodel=medany -static -O2 -ffast-math -fno-common -fno-builtin-printf -std=gnu99 -g -DRVM_NO_RVV \
    -I/usr/include/newlib -I$R/include -I$R/include/matrix -I$R/include/common -I$R/src -I$HERE -I$OUT"
 $CL $F -c "$OUT/model.c"                  -o "$OUT/model.o"
 $CL $F -c "$R/include/common/crt.S"       -o "$OUT/crt.o"
